@@ -50,11 +50,11 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600;padding:8px 0}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,query,orderBy,limit,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,query,orderBy,limit,writeBatch,getDocs,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const cfg={apiKey:"AIzaSyBmTiaQ8rfVmt941Zkeq1_kh1LKnGGkTVw",authDomain:"mag-loc.firebaseapp.com",projectId:"mag-loc",storageBucket:"mag-loc.firebasestorage.app",messagingSenderId:"377064637421",appId:"1:377064637421:web:3257baea616197dcd29de4"};
 const app=initializeApp(cfg);
-const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()}),experimentalForceLongPolling:true});
 const auth=getAuth(app);
 
 const $=s=>document.querySelector(s);
@@ -63,7 +63,7 @@ const nat=(a,b)=>String(a).localeCompare(String(b),'pl',{numeric:true});
 const WHO=['LAKIERKA','HAWK','EVA'];
 const TABS=[['find','Znajdź'],['add','Dodaj'],['hist','Historia']];
 let who='LAKIERKA';try{who=localStorage.getItem('who')||who}catch(e){}
-const S={p:[],l:[],tab:'find',q:'',hq:'',move:null,use:null,msg:null,err:null,f:{o:'',j:'',l:''},codes:[],nlv:'',dm:false,pp:false,lp:false,auth:false};
+const S={p:[],l:[],tab:'find',q:'',hq:'',move:null,use:null,msg:null,err:null,f:{o:'',j:'',l:''},codes:[],nlv:'',dm:false,hd:null,pp:false,lp:false,auth:false};
 let locT='';
 
 const pcol=()=>collection(db,'pallets'),lcol=()=>collection(db,'log');
@@ -79,7 +79,7 @@ function stat(){
 }
 function listen(){
  onSnapshot(pcol(),s=>{S.p=s.docs.map(d=>({id:d.id,...d.data()}));S.pp=s.metadata.hasPendingWrites;stat();if(S.tab==='find')drawList()},e=>{S.err='Błąd odczytu palet ('+e.code+'). Sprawdź reguły bazy.';drawView()});
- onSnapshot(query(lcol(),orderBy('t','desc'),limit(300)),s=>{S.l=s.docs.map(d=>d.data());S.lp=s.metadata.hasPendingWrites;stat();if(S.tab==='hist')drawHist()},()=>{});
+ onSnapshot(query(lcol(),orderBy('t','desc'),limit(300)),s=>{S.l=s.docs.map(d=>({id:d.id,...d.data()}));S.lp=s.metadata.hasPendingWrites;stat();if(S.tab==='hist')drawHist()},()=>{});
 }
 onAuthStateChanged(auth,u=>{if(u){if(!S.auth){S.auth=true;listen()}stat()}});
 signInAnonymously(auth).catch(e=>{S.err='Nie udało się zalogować ('+e.code+'). Włącz logowanie anonimowe i dodaj domenę tej strony w Firebase.';drawView()});
@@ -108,12 +108,13 @@ function drawList(){
  el.innerHTML=act.length?`<p class="meta">Aktywne palety: ${act.length}${S.q.trim()?` z ${all.length}`:''}</p>`+act.map(card).join(''):`<div class="empty">${all.length?'Brak palet dla tego zapytania.':'Brak aktywnych palet. Dodaj pierwszą w zakładce Dodaj.'}</div>`;
  if(had){const i=$('#nl');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
 }
+const hdel=l=>!l.pid?'':S.hd===l.id?`<div class="panel w"><b>Usunąć tę paletę razem z jej historią?</b><div class="meta">W historii zostanie tylko wpis o usunięciu.</div><div class="row"><button class="btn warn" data-act="hdyes" data-pid="${esc(l.pid)}">Tak, usuń</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`:`<div class="row"><button class="btn warn" style="flex:0 0 auto;min-width:0;padding:6px 12px;font-size:15px" data-act="hd" data-id="${esc(l.id)}">Usuń paletę</button></div>`;
 function drawHist(){
  const el=$('#hlist');if(!el)return;
  const rows=S.l.filter(l=>hit(l,S.hq));
  el.innerHTML=rows.length?rows.map(l=>{
-  const w=l.type==='add'?`Dodano, lokalizacja ${esc(l.to)}`:l.type==='move'?`Przesunięto ${esc(l.from)} → ${esc(l.to)}`:`Zużyta, ostatnia lokalizacja ${esc(l.from)}`;
-  return `<div class="card h ${l.type==='use'?'use':''}"><b>${esc(l.order||'bez zlecenia')}</b>${l.js?` <span class="meta">partia ${esc(l.js)}</span>`:''}<div>${w}</div><div class="meta">${esc(l.who)} · ${fmt(l.t)}</div></div>`}).join(''):`<div class="empty">Brak wpisów w historii.</div>`;
+  const w=l.type==='del'?`Usunięto paletę, ostatnia lokalizacja ${esc(l.from)}`:l.type==='add'?`Dodano, lokalizacja ${esc(l.to)}`:l.type==='move'?`Przesunięto ${esc(l.from)} → ${esc(l.to)}`:`Zużyta, ostatnia lokalizacja ${esc(l.from)}`;
+  return `<div class="card h ${l.type==='use'?'use':''}"><b>${esc(l.order||'bez zlecenia')}</b>${l.js?` <span class="meta">partia ${esc(l.js)}</span>`:''}<div>${w}</div><div class="meta">${esc(l.who)} · ${fmt(l.t)}</div>${hdel(l)}</div>`}).join(''):`<div class="empty">Brak wpisów w historii.</div>`;
 }
 function codesHtml(){return S.codes.length?`<div class="panel"><b>Odczytane kody</b><div class="meta">Wskaż, co oznacza każdy kod.</div>${S.codes.map((c,i)=>`<div style="margin-top:8px"><span class="big" style="font-size:18px">${esc(c)}</span><div class="row"><button class="btn sec" data-act="cd" data-i="${i}" data-k="o">Zlecenie</button><button class="btn sec" data-act="cd" data-i="${i}" data-k="j">Partia (JS)</button></div></div>`).join('')}</div>`:''}
 const msgHtml=()=>(S.msg?`<div class="msg" role="status">${esc(S.msg)}</div>`:'')+(S.err?`<div class="msg err" role="alert">${esc(S.err)}</div>`:'');
@@ -134,7 +135,7 @@ function drawView(){
   <details><summary>Dane demonstracyjne</summary><div class="row">${S.dm==='load'?'<button class="btn" data-act="demoyes">Tak, dodaj 50 palet</button><button class="btn sec" data-act="cancel">Anuluj</button>':S.dm==='del'?'<button class="btn warn" data-act="delyes">Tak, usuń dane demo</button><button class="btn sec" data-act="cancel">Anuluj</button>':'<button class="btn sec" data-act="demo">Dodaj 50 przykładowych palet</button><button class="btn warn" data-act="del">Usuń dane demo</button>'}</div></details>`;drawHist();
  }
 }
-const go=t=>{S.tab=t;S.move=S.use=null;S.dm=false;drawView()};
+const go=t=>{S.tab=t;S.move=S.use=null;S.dm=false;S.hd=null;drawView()};
 const note=(m,e)=>{S.msg=e?null:m;S.err=e?m:null};
 const isDemo=o=>/^90000001\d\d$/.test(o||'');
 
@@ -149,8 +150,24 @@ function demo(){
 function delDemo(){
  const ids=S.p.filter(p=>isDemo(p.order)).map(p=>p.id);
  for(let i=0;i<ids.length;i+=400){const b=writeBatch(db);ids.slice(i,i+400).forEach(id=>b.delete(doc(db,'pallets',id)));b.commit().catch(fail)}
+ const lids=S.l.filter(l=>isDemo(l.order)&&l.id).map(l=>l.id);
+ for(let i=0;i<lids.length;i+=400){const b=writeBatch(db);lids.slice(i,i+400).forEach(id=>b.delete(doc(db,'log',id)));b.commit().catch(fail)}
 }
 
+async function delPallet(pid){
+ S.hd=null;
+ try{
+  const p=S.p.find(x=>x.id===pid);
+  const snap=await getDocs(query(lcol(),where('pid','==',pid)));
+  const d0=snap.docs[0]?snap.docs[0].data():{};
+  const b=writeBatch(db);
+  snap.docs.forEach(d=>b.delete(d.ref));
+  b.delete(doc(db,'pallets',pid));
+  b.set(doc(lcol()),{t:Date.now(),who,type:'del',pid:'',order:p?p.order:(d0.order||''),js:p?p.js:(d0.js||''),from:p?p.loc:(d0.to||d0.from||''),to:''});
+  b.commit().catch(fail);
+  note('Paleta usunięta.');drawView();
+ }catch(e){fail(e)}
+}
 async function readCode(file){try{if(!('BarcodeDetector' in window))return [];const bm=await createImageBitmap(file);const r=await new BarcodeDetector().detect(bm);return [...new Set(r.map(x=>x.rawValue))]}catch(e){return []}}
 
 document.addEventListener('click',ev=>{
@@ -163,7 +180,7 @@ document.addEventListener('click',ev=>{
  if(a==='cd'){S.f[b.dataset.k]=S.codes[+b.dataset.i];S.msg=S.err=null;drawView();return}
  if(a==='move'){S.nlv='';S.move=id;S.use=null;S.msg=S.err=null;drawView();const i=$('#nl');if(i)i.focus();return}
  if(a==='use'){S.use=id;S.move=null;S.msg=S.err=null;drawView();return}
- if(a==='cancel'){S.move=S.use=null;S.dm=false;drawView();return}
+ if(a==='cancel'){S.move=S.use=null;S.dm=false;S.hd=null;drawView();return}
  if(a==='domove'){
   const p=S.p.find(x=>x.id===id),loc=($('#nl').value||'').trim();
   if(!p)return;
@@ -181,6 +198,8 @@ document.addEventListener('click',ev=>{
   if(!l){note('Podaj lokalizację palety.',1);drawView();return}
   const w=writeBatch(db);addP(w,o,j,l);w.commit().catch(fail);
   S.f={o:'',j:'',l:''};S.codes=[];note(`Dodano paletę ${o||j} w lokalizacji ${l}.`);drawView();return}
+ if(a==='hd'){S.hd=id;drawHist();return}
+ if(a==='hdyes'){delPallet(b.dataset.pid);return}
  if(a==='demo'){S.dm='load';drawView();return}
  if(a==='del'){S.dm='del';drawView();return}
  if(a==='demoyes'){demo();S.dm=false;note('Dodano 50 przykładowych palet w 10 zleceniach.');drawView();return}
