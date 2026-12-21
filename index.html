@@ -3,231 +3,399 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MAG-LOC</title>
+<title>MAG-LOC – prototyp</title>
+<meta name="claude:search" content="Prototyp aplikacji magazynowej MAG-LOC do rejestrowania palet i ich lokalizacji. Można dodać paletę (także ze zdjęciem etykiety), wyszukać ją po numerze zlecenia lub JS, przesunąć w inne miejsce i oznaczyć jako zużytą, a historia pokazuje, kto co zrobił. Jasny i ciemny wygląd, układ na telefon. Podobna do prostego systemu lokalizacji palet WMS.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500&display=swap">
 <style>
-:root{--bg:#e9ecef;--card:#fff;--ink:#16202b;--mute:#5b6773;--line:#cdd3d9;--acc:#0c5f63;--ai:#fff;--warn:#9a4a00;--wb:#fdeed9;--ok:#dff3ea}
-@media(prefers-color-scheme:dark){:root{--bg:#10171e;--card:#19222b;--ink:#e8edf2;--mute:#9aa7b4;--line:#2d3844;--acc:#4cc2c4;--ai:#06201f;--warn:#f0b36a;--wb:#332510;--ok:#12332a}}
+:root{--bg:#e9ecef;--card:#fff;--ink:#16202b;--mute:#5b6773;--line:#cdd3d9;--acc:#0c5f63;--acc-ink:#fff;--warn:#9a4a00;--warn-bg:#fdeed9;--ok-bg:#dff3ea;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10171e;--card:#19222b;--ink:#e8edf2;--mute:#9aa7b4;--line:#2d3844;--acc:#4cc2c4;--acc-ink:#06201f;--warn:#f0b36a;--warn-bg:#33251080;--ok-bg:#12332a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10171e;--card:#19222b;--ink:#e8edf2;--mute:#9aa7b4;--line:#2d3844;--acc:#4cc2c4;--acc-ink:#06201f;--warn:#f0b36a;--warn-bg:#33251080;--ok-bg:#12332a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 Barlow,system-ui,sans-serif}
 .wrap{max-width:640px;margin:0 auto;padding:14px 14px 40px}
-h1{font-size:26px;margin:4px 0 0;letter-spacing:.5px}
-.st{font-size:14px;color:var(--mute);margin:0 0 12px}.st.w{color:var(--warn);font-weight:600}
+h1,h2,.btn,.tab,.who button{font-family:"Barlow Semi Condensed",system-ui,sans-serif}
+h1{font-size:26px;margin:4px 0 2px;letter-spacing:.5px}
+.sub{color:var(--mute);margin:0 0 12px;font-size:14px}
 .who{display:flex;gap:6px;margin-bottom:12px}
-.who button{flex:1;padding:10px 4px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 16px system-ui;border-radius:8px;cursor:pointer}
-.who button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--ai)}
+@media(max-width:520px){.tabs .tab{font-size:13px;padding:12px 2px}}
+.stbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font-size:17px}
+.stbar .btn{padding:8px 12px;font-size:15px}
+.sbtn{display:flex;align-items:center;gap:16px;width:100%;padding:20px 16px;margin-bottom:12px;border:2px solid var(--acc);background:var(--card);color:var(--ink);border-radius:10px;font:700 24px system-ui;cursor:pointer;text-align:left}
+.num{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;background:var(--acc);color:var(--ai);font-size:20px;flex:none}
+.who button{flex:1;padding:10px 4px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;font-weight:600;border-radius:8px;cursor:pointer}
+.who button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
 .tabs{display:flex;border-bottom:2px solid var(--line);margin-bottom:14px}
-.tab{flex:1;padding:12px 4px;background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;font:600 18px system-ui;color:var(--mute);cursor:pointer}
-.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.tab{flex:1;padding:12px 4px;background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;font-size:18px;font-weight:600;color:var(--mute);cursor:pointer}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--acc)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px}
 label{display:block;font-weight:500;margin:10px 0 4px}
-input{width:100%;padding:12px;font:inherit;font-size:17px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
-input:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
-.btn{padding:11px 16px;font:600 17px system-ui;border-radius:8px;border:2px solid var(--acc);background:var(--acc);color:var(--ai);cursor:pointer}
+input,textarea{width:100%;padding:12px;font:inherit;font-size:17px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus,textarea:focus,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.btn{padding:11px 16px;font-size:17px;font-weight:600;border-radius:8px;border:2px solid var(--acc);background:var(--acc);color:var(--acc-ink);cursor:pointer}
 .btn.sec{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn.warn{background:transparent;color:var(--warn);border-color:var(--warn)}
 .btn.full{width:100%;margin-top:14px}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row .btn{flex:1;min-width:110px}
-.big{font:700 22px/1.1 system-ui}
-.loc{display:inline-block;margin-top:6px;padding:4px 10px;background:var(--ok);border-radius:6px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row .btn{flex:1;min-width:120px}
+.big{font:700 22px/1.1 "Barlow Semi Condensed",system-ui,sans-serif}
+.loc{display:inline-block;margin-top:6px;padding:4px 10px;background:var(--ok-bg);border-radius:6px;font-weight:600}
 .meta{color:var(--mute);font-size:14px;margin-top:4px}
-.panel{margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:8px}.panel.w{background:var(--wb);border-color:var(--warn)}
-.msg{padding:10px 12px;border-radius:8px;background:var(--ok);margin-bottom:10px;font-weight:500}.msg.err{background:var(--wb);color:var(--warn)}
+.panel{margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:8px}
+.panel.w{background:var(--warn-bg);border-color:var(--warn)}
+.msg{padding:10px 12px;border-radius:8px;background:var(--ok-bg);margin-bottom:10px;font-weight:500}
+.err{background:var(--warn-bg);color:var(--warn)}
 .empty{text-align:center;color:var(--mute);padding:26px 10px}
-.h{border-left:4px solid var(--acc);padding-left:10px}.h.use{border-left-color:var(--warn)}
+.h{border-left:4px solid var(--acc);padding-left:10px}
+.h.use{border-left-color:var(--warn)}
 details{margin-top:18px}summary{cursor:pointer;font-weight:600;padding:8px 0}
+textarea{min-height:110px;font:13px/1.35 ui-monospace,monospace}
 .foot{color:var(--mute);font-size:13px;margin-top:22px}
+.ph{float:right;width:64px;height:64px;object-fit:cover;border-radius:6px;margin-left:10px;cursor:pointer}
+.ph.big{float:none;width:100%;height:auto;margin:0 0 10px}
+.pv{display:block;width:100%;height:auto;border-radius:8px;margin-top:10px}
+[hidden]{display:none!important}
+#cam{position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+#cam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.camb{display:flex;gap:8px;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:#000}
+.camb .btn{flex:1}
 </style>
 </head>
 <body>
 <div class="wrap">
  <h1>MAG-LOC</h1>
- <p class="st" id="st">Łączenie…</p>
+ <p class="sub">Prototyp: jeden ekran dla czterech stanowisk. Dane są tylko w tej przeglądarce.</p>
  <div class="who" id="who" role="group" aria-label="Kto pracuje"></div>
  <div class="tabs" role="tablist" id="tabs"></div>
  <div id="view"></div>
- <p class="foot">Wersja demonstracyjna. Wpisuj tylko fikcyjne numery zleceń.</p>
+ <div id="cam" hidden><video id="cv" playsinline muted autoplay></video><div class="camb"><button class="btn" data-act="snap">Zrób zdjęcie</button><button class="btn sec" style="color:#fff;border-color:#777" data-act="camx">Anuluj</button></div></div>
+ <p class="foot">Do testów używaj przykładowych numerów zleceń, nie prawdziwych danych firmowych.</p>
 </div>
-<script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,query,orderBy,limit,writeBatch,getDocs,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-const cfg={apiKey:"AIzaSyBmTiaQ8rfVmt941Zkeq1_kh1LKnGGkTVw",authDomain:"mag-loc.firebaseapp.com",projectId:"mag-loc",storageBucket:"mag-loc.firebasestorage.app",messagingSenderId:"377064637421",appId:"1:377064637421:web:3257baea616197dcd29de4"};
-const app=initializeApp(cfg);
-const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()}),experimentalForceLongPolling:true});
-const auth=getAuth(app);
-
+<script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const nat=(a,b)=>String(a).localeCompare(String(b),'pl',{numeric:true});
-const WHO=['LAKIERKA','HAWK','EVA'];
+const WHO=['EKSTRUZJA','LAKIERKA','EVA','HAWK','ADMIN'];
 const TABS=[['find','Znajdź'],['add','Dodaj'],['hist','Historia']];
-let who='LAKIERKA';try{who=localStorage.getItem('who')||who}catch(e){}
-const S={p:[],l:[],tab:'find',q:'',hq:'',move:null,use:null,msg:null,err:null,f:{o:'',j:'',l:''},codes:[],nlv:'',dm:false,hd:null,pp:false,lp:false,auth:false};
-let locT='';
-
-const pcol=()=>collection(db,'pallets'),lcol=()=>collection(db,'log');
-const fail=e=>{S.err='Zapis nie powiódł się ('+(e.code||'błąd')+').';drawView()};
-function logE(b,type,p,from,to){b.set(doc(lcol()),{t:Date.now(),who,type,pid:p.id,order:p.order,js:p.js,from,to})}
-function addP(b,o,j,l){const r=doc(pcol()),p={order:o,js:j,loc:l,status:'active',created:Date.now()};b.set(r,p);logE(b,'add',{id:r.id,...p},'',l)}
-
-function stat(){
- const e=$('#st'),off=!navigator.onLine,pend=S.pp||S.lp;
- if(!S.auth){e.textContent='Łączenie…';e.className='st';return}
- e.textContent=(off?'Brak sieci. ':'')+(pend?'Zmiany czekają na wysłanie do wspólnej bazy':'Zsynchronizowano');
- e.className='st'+(off||pend?' w':'');
+const tabsFor=()=>S.who==='ADMIN'?[['find','Wszystkie palety'],['hist','Historia']]:S.who==='EKSTRUZJA'?[['find','Znajdź'],['add','Dodaj'],['browse','Przeglądaj'],['hist','Historia']]:S.who==='LAKIERKA'?[['find','Pobierz'],['paint','Zarejestruj'],['browse','Przeglądaj'],['hist','Historia']]:[['find','Znajdź'],['browse','Przeglądaj'],['hist','Historia']];
+const stOf=p=>p.stage||'ekstruzja';
+const stageFor=()=>(S.who==='EVA'||S.who==='HAWK')?'po':'ekstruzja';
+let mem=null;
+function load(){try{const r=localStorage.getItem('magloc');if(r)return JSON.parse(r)}catch(e){}return mem}
+const S={pallets:[],log:[],who:'LAKIERKA',tab:'find',q:'',hq:'',move:null,use:null,msg:null,err:null,clr:false,f:{o:'',j:'',l:'',p:'',b:''},codes:[],big:null,warn:false,hd:null,st:false,pl:null,pf:{o:'',j:'',l:''},adm:false,lg:false,he:null,bq:'',xt:'',xc:'',xn:0};
+function save(){const d=JSON.stringify({pallets:S.pallets,log:S.log,who:S.who});mem=JSON.parse(d);try{localStorage.setItem('magloc',d);S.warn=false}catch(e){S.warn=true}}
+function now(){return new Date().toISOString()}
+function fmt(t){return new Date(t).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function seed(){
+ const w=[['5000568875','JS001CD001','A-01-2'],['5000568875','JS001CD002','A-01-3'],['5000568876','JS002CD001','B-04-1']];
+ w.forEach(x=>addPallet(x[0],x[1],x[2],'LAKIERKA'));
+ save();
 }
-function listen(){
- onSnapshot(pcol(),s=>{S.p=s.docs.map(d=>({id:d.id,...d.data()}));S.pp=s.metadata.hasPendingWrites;stat();if(S.tab==='find')drawList()},e=>{S.err='Błąd odczytu palet ('+e.code+'). Sprawdź reguły bazy.';drawView()});
- onSnapshot(query(lcol(),orderBy('t','desc'),limit(300)),s=>{S.l=s.docs.map(d=>({id:d.id,...d.data()}));S.lp=s.metadata.hasPendingWrites;stat();if(S.tab==='hist')drawHist()},()=>{});
+function addPallet(order,js,loc,who,photo,batch){
+ const p={id:uid(),order,js,loc,status:'active',created:now(),photo:photo||'',batch:batch||'',stage:'ekstruzja'};
+ S.pallets.push(p);
+ S.log.unshift({t:now(),who,type:'add',pid:p.id,order,js,batch:p.batch,from:'',to:loc});
+ return p;
 }
-onAuthStateChanged(auth,u=>{if(u){if(!S.auth){S.auth=true;listen()}stat()}});
-signInAnonymously(auth).catch(e=>{S.err='Nie udało się zalogować ('+e.code+'). Włącz logowanie anonimowe i dodaj domenę tej strony w Firebase.';drawView()});
-addEventListener('online',stat);addEventListener('offline',stat);
+const d=load();
+if(d){S.pallets=d.pallets||[];S.log=d.log||[];S.who=d.who||'LAKIERKA'}else{seed()}
 
-const hit=(p,q)=>{q=q.trim().toLowerCase();return !q||String(p.order||'').toLowerCase().includes(q)||String(p.js||'').toLowerCase().includes(q)};
-const fmt=t=>new Date(t).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-const ident=p=>`<span class="big">${esc(p.order||'bez zlecenia')}</span>${p.js?` <span class="meta">partia ${esc(p.js)}</span>`:''}`;
+function hit(p,q){q=q.trim().toLowerCase();return !q||p.order.toLowerCase().includes(q)||p.js.toLowerCase().includes(q)||(p.batch||'').toLowerCase().includes(q)||String(p.oo||'').toLowerCase().includes(q)||String(p.oj||'').toLowerCase().includes(q)}
+function ident(p){return `<span class="big">${esc(p.order||'bez zlecenia')}</span>${p.js?` <span class="meta">partia ${esc(p.js)}</span>`:''}${p.batch?` <span class="meta">partia ${esc(p.batch)}</span>`:''}${p.oj?`<div class="meta">wcześniej: ${esc(p.oo||'')} / ${esc(p.oj)}</div>`:''}`}
 
 function drawTop(){
- $('#who').innerHTML=WHO.map(w=>`<button data-act="who" data-v="${w}" aria-pressed="${who===w}">${w}</button>`).join('');
- $('#tabs').innerHTML=TABS.map(t=>`<button class="tab" role="tab" data-act="tab" data-v="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`).join('');
+ if(!S.st){$('#who').className='';$('#who').innerHTML='';$('#tabs').innerHTML='';return}
+ $('#who').className='stbar';
+ $('#who').innerHTML=`<span>Stanowisko: <b>${esc(S.who)}</b></span><button class="btn sec" data-act="chg">Zmień stanowisko</button>`;
+ $('#tabs').innerHTML=tabsFor().map(t=>`<button class="tab" role="tab" data-act="tab" data-v="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`).join('');
 }
-function card(p){
- let h=`<div class="card"><div>${ident(p)}</div><div class="loc">Lokalizacja: ${esc(p.loc)}</div>`;
- if(S.move===p.id)h+=`<div class="panel"><label for="nl">Nowa lokalizacja</label><input id="nl" autocomplete="off" placeholder="np. C-02-1" value="${esc(S.nlv)}"><input id="lc" type="file" accept="image/*" capture="environment" hidden><button class="btn sec" style="width:100%;margin-top:8px" data-act="scanloc" data-t="nl">Zeskanuj kod lokalizacji</button><div class="row"><button class="btn" data-act="domove" data-id="${p.id}">Zapisz przesunięcie</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`;
- else if(S.use===p.id)h+=`<div class="panel w"><b>Oznaczyć całą paletę jako zużytą?</b><div class="meta">Zniknie z listy aktywnych, ale zostanie w historii.</div><div class="row"><button class="btn warn" data-act="douse" data-id="${p.id}">Tak, zużyta</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`;
- else h+=`<div class="row"><button class="btn" data-act="move" data-id="${p.id}">Przesuń paletę</button><button class="btn warn" data-act="use" data-id="${p.id}">Oznacz jako zużytą</button></div>`;
+function acard(p){
+ const t=p.status==='paint'?'w lakierowaniu':stOf(p)==='po'?'zalakierowana':'po ekstruzji';
+ let h=`<div class="card"><div>${ident(p)}</div><div class="loc">Lokalizacja: ${esc(p.loc)}</div><div class="meta">Status: ${t}</div>`;
+ if(S.hd===p.id)h+=`<div class="panel w"><b>Usunąć tę paletę bezpowrotnie?</b><div class="meta">Nie da się tego cofnąć.</div><div class="row"><button class="btn warn" data-act="hdyes" data-pid="${esc(p.id)}">Tak, usuń</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`;
+ else h+=`<div class="row"><button class="btn warn" data-act="hda" data-id="${esc(p.id)}">Usuń bezpowrotnie</button></div>`;
+ return h+'</div>';
+}
+function card(p,pos){
+ if(S.who==='ADMIN')return acard(p);
+ let h=`<div class="card"${pos===1?' style="border:3px solid var(--acc)"':''}>${p.photo?`<img class="ph${S.big===p.id?' big':''}" src="${p.photo}" alt="Zdjęcie palety" data-act="zoom" data-id="${p.id}">`:''}${pos?`<div class="meta"><b>${pos===1?'1. NASTĘPNA DO POBRANIA':pos+'. w kolejności'}</b></div>`:''}<div>${ident(p)}</div><div class="loc">Lokalizacja: ${esc(p.loc)}</div>`;
+ if(S.move===p.id){
+  h+=`<div class="panel"><label for="nl">Nowa lokalizacja</label><div class="meta" style="margin:-2px 0 6px">STACKER-LAKIERKA (palety po ekstruzji) oraz STACKER-EVA i STACKER-HAWK (palety po lakierce) zdejmują paletę z listy.</div><input id="nl" autocomplete="off" placeholder="np. C-02-1" value="${esc(S.nlv||'')}">
+  <div class="row"><button class="btn" data-act="domove" data-id="${p.id}">Zapisz przesunięcie</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`;
+ }else if(S.use===p.id){
+  h+=`<div class="panel w"><b>Oznaczyć całą paletę jako zużytą?</b><div class="meta">Zniknie z listy aktywnych, ale zostanie w historii.</div>
+  <div class="row"><button class="btn warn" data-act="douse" data-id="${p.id}">Tak, zużyta</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`;
+ }else{
+  h+=`<div class="row"><button class="btn" data-act="move" data-id="${p.id}">${S.who==='LAKIERKA'?'Pobierz':'Przesuń paletę'}</button><button class="btn warn" data-act="use" data-id="${p.id}">Oznacz jako zużytą</button></div>`;
+ }
+ return h+'</div>';
+}
+function drawBrowse(){
+ const el=$('#blist');if(!el)return;
+ const srt=a=>a.sort((x,y)=>String(x.order).localeCompare(String(y.order),'pl',{numeric:true})||String(x.js).localeCompare(String(y.js),'pl',{numeric:true}));
+ const vis=S.pallets.filter(p=>hit(p,S.bq)&&(S.who==='LAKIERKA'?(p.status==='active'||p.status==='paint'):(S.who==='EVA'||S.who==='HAWK')?(p.status==='active'&&stOf(p)==='po'):(p.status==='active'&&stOf(p)==='ekstruzja')));
+ const row=p=>`<div class="card"><div>${ident(p)}</div><div class="loc">${p.status==='paint'?'Pobrana z lokalizacji ':'Lokalizacja: '}${esc(p.loc)}</div></div>`;
+ const sec=(t,a)=>a.length?`<h3 style="margin:14px 0 6px">${t} (${a.length})</h3>`+a.map(row).join(''):'';
+ let h='';
+ if(S.who==='LAKIERKA')h=sec('Do lakierowania',srt(vis.filter(p=>p.status==='active'&&stOf(p)==='ekstruzja')))+sec('W lakierowaniu',srt(vis.filter(p=>p.status==='paint')))+sec('Zalakierowane',srt(vis.filter(p=>p.status==='active'&&stOf(p)==='po')));
+ else h=vis.length?`<p class="meta">Palety: ${vis.length}</p>`+srt(vis).map(row).join(''):'';
+ el.innerHTML=h||`<div class="empty">Brak palet dla tego zapytania.</div>`;
+}
+function xlRows(){
+ const st=p=>p.status==='paint'?'w lakierowaniu':stOf(p)==='po'?'zalakierowana':'po ekstruzji';
+ const L=S.pallets.filter(p=>p.status!=='used').sort((a,b)=>String(a.order).localeCompare(String(b.order),'pl',{numeric:true})||String(a.js).localeCompare(String(b.js),'pl',{numeric:true}));
+ return [['Zlecenie','Partia','Lokalizacja','Stan','Poprzednie zlecenie','Poprzednia partia','Dodano']].concat(L.map(p=>[p.order||'',p.js||'',p.loc||'',st(p),p.oo||'',p.oj||'',p.created?fmt(p.created):'']));
+}
+function xlDownload(csv){
+ try{const b=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='palety-w-obiegu-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){}
+}
+function axp(){
+ if(S.who!=='ADMIN')return '';
+ let h='<div class="row" style="margin:0 0 12px"><button class="btn" data-act="xl">Eksportuj do Excel</button></div>';
+ if(S.xt)h+=`<div class="panel"><b>Eksport: ${S.xn} palet w obiegu</b><div class="meta">Plik CSV otwórz w Excelu. Jeśli się nie pobrał, skopiuj tekst poniżej i wklej w Excelu (Ctrl+V).</div><textarea id="xt" readonly style="margin-top:8px">${esc(S.xt)}</textarea><div class="row"><button class="btn" data-act="xcp">Kopiuj do schowka</button><button class="btn sec" data-act="xdl">Pobierz plik CSV</button><button class="btn sec" data-act="xcl">Zamknij</button></div></div>`;
+ return h;
+}
+function lks(){
+ if(S.who!=='LAKIERKA')return '';
+ const n=f=>S.pallets.filter(f).length;
+ const A=n(p=>p.status==='active'&&stOf(p)==='ekstruzja'),B=n(p=>p.status==='paint'),C=n(p=>p.status==='active'&&stOf(p)==='po');
+ const c=(x,t)=>`<div style="flex:1"><div class="big">${x}</div><div class="meta">${t}</div></div>`;
+ return `<div class="card" style="display:flex;gap:8px;text-align:center;padding:10px">${c(A,'do lakierowania')}${c(B,'w lakierowaniu')}${c(C,'zalakierowane')}</div>`;
+}
+const nextPaint=()=>{const f=S.pallets.filter(x=>x.status==='paint').sort((a,b)=>String(a.order).localeCompare(String(b.order),'pl',{numeric:true})||String(a.js).localeCompare(String(b.js),'pl',{numeric:true}))[0];return f?f.id:null};
+function pcard(p){
+ let h=`<div class="card"><div>${ident(p)}</div><div class="meta">Pobrana z lokalizacji ${esc(p.loc)}</div>`;
+ if(S.pl===p.id)h+=`<div class="panel"><label for="pno">Nowe zlecenie</label><input id="pno" autocomplete="off" inputmode="numeric" placeholder="nowy numer zlecenia" value="${esc(S.pf.o)}"><label for="pjs">Nowa partia (JS)</label><input id="pjs" autocomplete="off" placeholder="np. JS20DC001" value="${esc(S.pf.j)}"><label for="plc">Lokalizacja</label><input id="plc" autocomplete="off" placeholder="np. K-02-1" value="${esc(S.pf.l)}"><div class="row"><button class="btn" data-act="dopaint" data-id="${p.id}">Zarejestruj</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`;
+ else h+=`<div class="row"><button class="btn" data-act="pl" data-id="${p.id}">Zarejestruj nową paletę</button></div>`;
  return h+'</div>';
 }
 function drawList(){
- const el=$('#list');if(!el)return;
- const had=document.activeElement&&document.activeElement.id==='nl';
- const all=S.p.filter(p=>p.status==='active');
- const act=all.filter(p=>hit(p,S.q)).sort((a,b)=>nat(a.order||'',b.order||'')||nat(a.js||'',b.js||''));
- el.innerHTML=act.length?`<p class="meta">Aktywne palety: ${act.length}${S.q.trim()?` z ${all.length}`:''}</p>`+act.map(card).join(''):`<div class="empty">${all.length?'Brak palet dla tego zapytania.':'Brak aktywnych palet. Dodaj pierwszą w zakładce Dodaj.'}</div>`;
- if(had){const i=$('#nl');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+ const act=S.pallets.filter(p=>(S.who==='ADMIN'?p.status!=='used':p.status==='active'&&stOf(p)===stageFor())&&hit(p,S.q)).sort((a,b)=>a.order.localeCompare(b.order,'pl',{numeric:true})||a.js.localeCompare(b.js,'pl',{numeric:true}));
+ const total=S.pallets.filter(p=>S.who==='ADMIN'?p.status!=='used':p.status==='active'&&stOf(p)===stageFor()).length;
+ $('#list').innerHTML=act.length?`<p class="meta">Aktywne palety: ${act.length}${S.q.trim()?` z ${total}`:''}</p>`+(()=>{const gd=['LAKIERKA','EVA','HAWK'].includes(S.who)&&act.length&&act.every(p=>p.order===act[0].order);const bn=gd?`<div class="msg" role="status">Zlecenie ${esc(act[0].order||'bez numeru')}: do pobrania ${act.length}. Zacznij od pierwszej palety: ${esc(act[0].js||'bez partii')}, lokalizacja ${esc(act[0].loc)}.</div>`:'';return bn+act.map((p,i)=>card(p,gd?i+1:0)).join('')})():
+  `<div class="empty">${total?'Brak palet dla tego zapytania. Sprawdź numer zlecenia lub JS.':'Brak aktywnych palet. Dodaj pierwszą w zakładce Dodaj.'}</div>`;
 }
-const hdel=l=>!l.pid?'':S.hd===l.id?`<div class="panel w"><b>Usunąć tę paletę razem z jej historią?</b><div class="meta">W historii zostanie tylko wpis o usunięciu.</div><div class="row"><button class="btn warn" data-act="hdyes" data-pid="${esc(l.pid)}">Tak, usuń</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`:`<div class="row"><button class="btn warn" style="flex:0 0 auto;min-width:0;padding:6px 12px;font-size:15px" data-act="hd" data-id="${esc(l.id)}">Usuń paletę</button></div>`;
+const histOk=l=>{if(S.who!=='EKSTRUZJA')return true;if(l.type==='paint')return false;if(!l.pid)return true;const p=S.pallets.find(x=>x.id===l.pid);return !!p&&stOf(p)==='ekstruzja'&&p.status!=='used'};
+const hdel=l=>!S.adm?'':S.he===l.i?`<div class="panel w"><b>Usunąć ten wpis z historii?</b><div class="meta">Paleta zostaje, znika tylko ten wpis.</div><div class="row"><button class="btn warn" data-act="heyes" data-i="${l.i}">Tak, usuń wpis</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`:(l.pid&&S.hd===l.i)?`<div class="panel w"><b>Usunąć tę paletę bezpowrotnie?</b><div class="meta">Nie da się tego cofnąć. W historii zostanie tylko wpis o usunięciu.</div><div class="row"><button class="btn warn" data-act="hdyes" data-pid="${esc(l.pid)}">Tak, usuń</button><button class="btn sec" data-act="cancel">Anuluj</button></div></div>`:`<div class="row">${l.pid?`<button class="btn warn" style="flex:0 0 auto;min-width:0;padding:6px 12px;font-size:15px" data-act="hd" data-id="${l.i}">Usuń paletę</button>`:''}<button class="btn warn" style="flex:0 0 auto;min-width:0;padding:6px 12px;font-size:15px" data-act="he" data-id="${l.i}">Usuń wpis</button></div>`;
 function drawHist(){
- const el=$('#hlist');if(!el)return;
- const rows=S.l.filter(l=>hit(l,S.hq));
- el.innerHTML=rows.length?rows.map(l=>{
-  const w=l.type==='del'?`Usunięto paletę, ostatnia lokalizacja ${esc(l.from)}`:l.type==='add'?`Dodano, lokalizacja ${esc(l.to)}`:l.type==='move'?`Przesunięto ${esc(l.from)} → ${esc(l.to)}`:`Zużyta, ostatnia lokalizacja ${esc(l.from)}`;
-  return `<div class="card h ${l.type==='use'?'use':''}"><b>${esc(l.order||'bez zlecenia')}</b>${l.js?` <span class="meta">partia ${esc(l.js)}</span>`:''}<div>${w}</div><div class="meta">${esc(l.who)} · ${fmt(l.t)}</div>${hdel(l)}</div>`}).join(''):`<div class="empty">Brak wpisów w historii.</div>`;
+ const rows=S.log.map((l,i)=>({...l,i})).filter(l=>hit(l,S.hq)&&histOk(l));
+ $('#hlist').innerHTML=rows.length?rows.map(l=>{
+  const what=l.type==='take'?`Pobrano do lakierowania: ${esc(l.from)} → ${esc(l.to)}`:l.type==='paint'?`Zarejestrowano po lakierowaniu: ${esc(l.oo||'')} / ${esc(l.oj||'')} → nowe, lokalizacja ${esc(l.to)}`:l.type==='del'?`Usunięto paletę, ostatnia lokalizacja ${esc(l.from)}`:l.type==='add'?`Dodano, lokalizacja ${esc(l.to)}`:l.type==='move'?`Przesunięto ${esc(l.from)} → ${esc(l.to)}`:(l.to?`Przesunięto ${esc(l.from)} → ${esc(l.to)}, zużyta`:`Zużyta, ostatnia lokalizacja ${esc(l.from)}`);
+  return `<div class="card h ${l.type==='use'?'use':''}"><b>${esc(l.order||'bez zlecenia')}</b>${l.js?` <span class="meta">partia ${esc(l.js)}</span>`:''}${l.batch?` <span class="meta">partia ${esc(l.batch)}</span>`:''}<div>${what}</div><div class="meta">${esc(l.who)} · ${fmt(l.t)}</div>${hdel(l)}</div>`}).join(''):
+  `<div class="empty">Brak wpisów w historii.</div>`;
 }
-function codesHtml(){return S.codes.length?`<div class="panel"><b>Odczytane kody</b><div class="meta">Wskaż, co oznacza każdy kod.</div>${S.codes.map((c,i)=>`<div style="margin-top:8px"><span class="big" style="font-size:18px">${esc(c)}</span><div class="row"><button class="btn sec" data-act="cd" data-i="${i}" data-k="o">Zlecenie</button><button class="btn sec" data-act="cd" data-i="${i}" data-k="j">Partia (JS)</button></div></div>`).join('')}</div>`:''}
-const msgHtml=()=>(S.msg?`<div class="msg" role="status">${esc(S.msg)}</div>`:'')+(S.err?`<div class="msg err" role="alert">${esc(S.err)}</div>`:'');
+function msgHtml(){let h='';if(S.warn)h+=`<div class="msg err" role="alert">Brak miejsca w przeglądarce, dane mogą się nie zapisać. Zrób kopię w Historia → Dane prototypu i usuń stare palety.</div>`;if(S.msg)h+=`<div class="msg" role="status">${esc(S.msg)}</div>`;if(S.err)h+=`<div class="msg err" role="alert">${esc(S.err)}</div>`;return h}
+function codesHtml(){return S.codes.length?`<div class="panel"><b>Odczytane kody</b><div class="meta">Wskaż, co oznacza każdy kod.</div>${S.codes.map((c,i)=>`<div style="margin-top:8px"><span class="big" style="font-size:18px">${esc(c)}</span><div class="row" style="margin-top:6px"><button class="btn sec" style="min-width:90px" data-act="cd" data-i="${i}" data-k="o">Zlecenie</button><button class="btn sec" style="min-width:90px" data-act="cd" data-i="${i}" data-k="j">Partia (JS)</button></div></div>`).join('')}</div>`:''}
 function drawView(){
  drawTop();
+ if(!S.st&&S.lg){$('#view').innerHTML=msgHtml()+`<h2 style="margin:6px 0 12px">Logowanie administratora</h2><label for="lg">Login</label><input id="lg" autocomplete="off" autocapitalize="none"><label for="pw">Hasło</label><input id="pw" type="password" autocomplete="off"><div class="row"><button class="btn" data-act="login">Zaloguj</button><button class="btn sec" data-act="lgx">Anuluj</button></div>`;const li=$('#lg');if(li)li.focus();return}
+ if(!S.st){$('#view').innerHTML=msgHtml()+`<h2 style="margin:6px 0 12px">Wybierz stanowisko</h2>`+WHO.map((w,i)=>`<button class="sbtn" data-act="who" data-v="${w}"><span class="num">${i+1}</span>${w}</button>`).join('');return}
  const v=$('#view');
  if(S.tab==='find'){
-  v.innerHTML=msgHtml()+`<label for="q" style="margin-top:0">Numer zlecenia lub partii (JS)</label><input id="q" type="search" autocomplete="off" placeholder="np. 9000000103" value="${esc(S.q)}"><div id="list" style="margin-top:12px"></div>`;drawList();
+  v.innerHTML=msgHtml()+lks()+axp()+`<label for="q" style="margin-top:0">Numer zlecenia lub partii (JS)</label><input id="q" type="search" autocomplete="off" placeholder="np. 5001253038" value="${esc(S.q)}"><div id="list" style="margin-top:12px"></div>`;
+  setTimeout(()=>{if(S.tab==='find'&&!S.move&&!S.use&&['LAKIERKA','EVA','HAWK'].includes(S.who)){const qi=$('#q');if(qi)qi.focus()}},0);
+  drawList();
+ }else if(S.tab==='browse'){
+  v.innerHTML=msgHtml()+lks()+`<label for="bq" style="margin-top:0">Szukaj (zlecenie lub partia)</label><input id="bq" type="search" autocomplete="off" placeholder="np. 5000127401" value="${esc(S.bq)}"><div id="blist" style="margin-top:12px"></div>`;drawBrowse();
+ }else if(S.tab==='done'){
+  const D=S.pallets.filter(p=>p.status==='active'&&stOf(p)==='po').sort((a,b)=>String(a.order).localeCompare(String(b.order),'pl',{numeric:true})||String(a.js).localeCompare(String(b.js),'pl',{numeric:true}));
+  v.innerHTML=msgHtml()+lks()+(D.length?D.map(p=>`<div class="card"><div>${ident(p)}</div><div class="loc">Lokalizacja: ${esc(p.loc)}</div></div>`).join(''):`<div class="empty">Brak zalakierowanych palet na lokalizacjach.</div>`);
+ }else if(S.tab==='paint'){
+  const L=S.pallets.filter(p=>p.status==='paint').sort((a,b)=>String(a.order).localeCompare(String(b.order),'pl',{numeric:true})||String(a.js).localeCompare(String(b.js),'pl',{numeric:true}));
+  v.innerHTML=msgHtml()+lks()+(L.length?`<p class="meta">Palety w lakierowaniu: ${L.length}</p>`+L.map(pcard).join(''):`<div class="empty">Brak palet pobranych do lakierowania. Pobierz paletę w zakładce Pobierz (przesunięcie na STACKER-LAKIERKA).</div>`);
+  if(S.pl){const i=$('#pno');if(i)i.focus()}
  }else if(S.tab==='add'){
-  v.innerHTML=msgHtml()+`<div class="card"><h2 style="margin:0 0 4px">Dodaj paletę</h2><div class="meta">Dodaje: ${esc(who)}</div>
-  <input id="ph" type="file" accept="image/*" capture="environment" hidden><button class="btn sec full" style="margin-top:12px" data-act="shot">Zrób zdjęcie etykiety</button>${codesHtml()}
-  <label for="ao">Numer zlecenia</label><input id="ao" autocomplete="off" inputmode="numeric" placeholder="np. 9000000103" value="${esc(S.f.o)}">
-  <label for="aj">Numer partii (zaczyna się od JS)</label><input id="aj" autocomplete="off" placeholder="np. JS-01" value="${esc(S.f.j)}">
-  <label for="al">Lokalizacja</label><input id="al" autocomplete="off" placeholder="np. K-02-1" value="${esc(S.f.l)}"><input id="lc" type="file" accept="image/*" capture="environment" hidden><button class="btn sec" style="width:100%;margin-top:8px" data-act="scanloc" data-t="al">Zeskanuj kod lokalizacji</button>
+  v.innerHTML=msgHtml()+`<div class="card"><h2 style="margin:0 0 4px">Dodaj paletę</h2><div class="meta">Dodaje: ${esc(S.who)}</div>
+  <label for="ao">Numer zlecenia</label><input id="ao" autocomplete="off" inputmode="numeric" placeholder="np. 5001253038" value="${esc(S.f.o)}">
+  <label for="aj">Numer partii (zaczyna się od JS)</label><input id="aj" autocomplete="off" placeholder="np. JS-0412" value="${esc(S.f.j)}">
+  <label for="al">Lokalizacja</label><input id="al" autocomplete="off" placeholder="np. A-01-2" value="${esc(S.f.l)}">
   <button class="btn full" data-act="doadd">Dodaj paletę</button></div>`;
+  {const e=[['ao',S.f.o],['aj',S.f.j],['al',S.f.l]].find(x=>!x[1]);const i=$('#'+(e?e[0]:'ao'));if(i)i.focus()}
  }else{
-  v.innerHTML=msgHtml()+`<label for="hq" style="margin-top:0">Szukaj w historii</label><input id="hq" type="search" autocomplete="off" placeholder="zlecenie lub partia" value="${esc(S.hq)}"><div id="hlist" style="margin-top:12px"></div>
-  <details><summary>Dane demonstracyjne</summary><div class="row">${S.dm==='load'?'<button class="btn" data-act="demoyes">Tak, dodaj 50 palet</button><button class="btn sec" data-act="cancel">Anuluj</button>':S.dm==='del'?'<button class="btn warn" data-act="delyes">Tak, usuń dane demo</button><button class="btn sec" data-act="cancel">Anuluj</button>':'<button class="btn sec" data-act="demo">Dodaj 50 przykładowych palet</button><button class="btn warn" data-act="del">Usuń dane demo</button>'}</div></details>`;drawHist();
+  v.innerHTML=msgHtml()+`<label for="hq" style="margin-top:0">Szukaj w historii</label><input id="hq" type="search" autocomplete="off" placeholder="numer zlecenia lub JS" value="${esc(S.hq)}"><div id="hlist" style="margin-top:12px"></div>
+  <details><summary>Dane prototypu</summary>
+  <p class="meta">Kopia zapasowa: skopiuj tekst poniżej i zachowaj go. Aby wczytać dane, wklej tekst i naciśnij Wczytaj. Zdjęcia nie wchodzą do kopii.</p>
+  <textarea id="dt" aria-label="Dane w formacie JSON" spellcheck="false">${esc(JSON.stringify({pallets:S.pallets.map(p=>({...p,photo:''})),log:S.log}))}</textarea>
+  <div class="row"><button class="btn sec" data-act="import">Wczytaj dane</button>${S.clr?'<button class="btn warn" data-act="clearyes">Tak, usuń wszystko</button><button class="btn sec" data-act="cancel">Anuluj</button>':'<button class="btn warn" data-act="clear">Usuń wszystkie dane</button>'}</div><div class="row">${S.dm?'<button class="btn" data-act="demoyes">Tak, zastąp danymi przykładowymi</button><button class="btn sec" data-act="cancel">Anuluj</button>':'<button class="btn sec" data-act="demo">Wczytaj 50 przykładowych palet</button>'}</div><div class="row"><button class="btn sec" data-act="ext10">Dodaj 10 zleceń z ekstruzji</button><button class="btn sec" data-act="po10">Dodaj 10 zleceń po lakierce</button></div></details>`;
+  drawHist();
  }
 }
-const go=t=>{S.tab=t;S.move=S.use=null;S.dm=false;S.hd=null;drawView()};
-const note=(m,e)=>{S.msg=e?null:m;S.err=e?m:null};
-const isDemo=o=>/^90000001\d\d$/.test(o||'');
-
-function demo(){
- const locs=[];for(let n=1;n<=30;n++)locs.push(`K-${String(n).padStart(2,'0')}-0`);for(let n=1;n<=30;n++)locs.push(`K-02-${n}`);
- let sd=7;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
- const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}};
- const list=[];for(let o=1;o<=10;o++)for(let b=1;b<=5;b++)list.push([`90000001${String(o).padStart(2,'0')}`,`JS-${String(b).padStart(2,'0')}`]);
- shuf(locs);shuf(list);
- const b=writeBatch(db);list.forEach((x,i)=>addP(b,x[0],x[1],locs[i]));b.commit().catch(fail);
-}
-function delDemo(){
- const ids=S.p.filter(p=>isDemo(p.order)).map(p=>p.id);
- for(let i=0;i<ids.length;i+=400){const b=writeBatch(db);ids.slice(i,i+400).forEach(id=>b.delete(doc(db,'pallets',id)));b.commit().catch(fail)}
- const lids=S.l.filter(l=>isDemo(l.order)&&l.id).map(l=>l.id);
- for(let i=0;i<lids.length;i+=400){const b=writeBatch(db);lids.slice(i,i+400).forEach(id=>b.delete(doc(db,'log',id)));b.commit().catch(fail)}
-}
-
-async function delPallet(pid){
- S.hd=null;
- try{
-  const p=S.p.find(x=>x.id===pid);
-  const snap=await getDocs(query(lcol(),where('pid','==',pid)));
-  const d0=snap.docs[0]?snap.docs[0].data():{};
-  const b=writeBatch(db);
-  snap.docs.forEach(d=>b.delete(d.ref));
-  b.delete(doc(db,'pallets',pid));
-  b.set(doc(lcol()),{t:Date.now(),who,type:'del',pid:'',order:p?p.order:(d0.order||''),js:p?p.js:(d0.js||''),from:p?p.loc:(d0.to||d0.from||''),to:''});
-  b.commit().catch(fail);
-  note('Paleta usunięta.');drawView();
- }catch(e){fail(e)}
-}
-async function readCode(file){try{if(!('BarcodeDetector' in window))return [];const bm=await createImageBitmap(file);const r=await new BarcodeDetector().detect(bm);return [...new Set(r.map(x=>x.rawValue))]}catch(e){return []}}
+function go(tab){S.tab=tab;S.move=S.use=null;S.clr=false;S.dm=false;S.hd=null;S.he=null;S.pl=null;drawView()}
+function note(m,e){S.msg=e?null:m;S.err=e?m:null}
 
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-act]');if(!b)return;
  const a=b.dataset.act,id=b.dataset.id;
- if(a==='who'){who=b.dataset.v;try{localStorage.setItem('who',who)}catch(e){}drawView();return}
- if(a==='tab'){S.msg=S.err=null;go(b.dataset.v);return}
- if(a==='shot'){const i=$('#ph');if(i)i.click();return}
- if(a==='scanloc'){locT=b.dataset.t;const i=$('#lc');if(i)i.click();return}
+ if(a==='scanloc'){locT=b.dataset.t;openCam('lc');return}
  if(a==='cd'){S.f[b.dataset.k]=S.codes[+b.dataset.i];S.msg=S.err=null;drawView();return}
+ if(a==='shot'){openCam('ph');return}
+ if(a==='snap'){snap();return}
+ if(a==='camx'){stopCam();return}
+ if(a==='zoom'){S.big=S.big===id?null:id;drawView();return}
+ if(a==='chg'){S.st=false;S.xt='';S.adm=false;S.lg=false;S.move=S.use=null;S.hd=null;S.pl=null;drawView();return}
+ if(a==='pl'){S.pl=id;S.pf={o:'',j:'',l:''};S.msg=S.err=null;drawView();return}
+ if(a==='dopaint'){
+  const p=S.pallets.find(x=>x.id===id);if(!p)return;
+  const o=S.pf.o.trim(),j=S.pf.j.trim(),l=S.pf.l.trim();
+  if(!o||!j||!l){note('Podaj nowe zlecenie, nową partię i lokalizację.',1);drawView();return}
+  const np={id:uid(),order:o,js:j,loc:l,status:'active',stage:'po',created:now(),photo:'',batch:'',oo:p.order,oj:p.js};
+  S.pallets.push(np);p.status='used';
+  S.log.unshift({t:now(),who:S.who,type:'paint',pid:np.id,order:o,js:j,oo:p.order,oj:p.js,from:'',to:l});
+  S.pl=nextPaint();S.pf={o:'',j:'',l:''};save();note(`Zarejestrowano nową paletę: ${o} / ${j}, lokalizacja ${l}.`);drawView();return}
+ if(a==='login'){
+  const u=($('#lg').value||'').trim().toLowerCase(),pw=$('#pw').value||'';
+  if(u==='lukasz'&&pw==='123'){S.adm=true;S.lg=false;S.who='ADMIN';S.st=true;S.tab='find';S.err=S.msg=null;save();drawView();return}
+  S.err='Błędny login lub hasło.';drawView();return}
+ if(a==='lgx'){S.lg=false;S.err=null;drawView();return}
+ if(a==='hda'){S.hd=id;drawList();return}
+ if(a==='who'&&b.dataset.v==='ADMIN'&&!S.adm){S.lg=true;S.err=S.msg=null;drawView();return}
+ if(a==='who'){S.who=b.dataset.v;S.st=true;S.tab='find';S.move=S.use=null;S.hd=null;S.msg=S.err=null;save();drawView();return}
+ if(a==='tab'){S.msg=S.err=null;go(b.dataset.v);if(b.dataset.v==='paint'){const n=nextPaint();if(n){S.pl=n;S.pf={o:'',j:'',l:''};drawView()}}return}
  if(a==='move'){S.nlv='';S.move=id;S.use=null;S.msg=S.err=null;drawView();const i=$('#nl');if(i)i.focus();return}
  if(a==='use'){S.use=id;S.move=null;S.msg=S.err=null;drawView();return}
- if(a==='cancel'){S.move=S.use=null;S.dm=false;S.hd=null;drawView();return}
+ if(a==='cancel'){S.move=S.use=null;S.clr=false;S.dm=false;S.hd=null;S.he=null;S.pl=null;drawView();return}
  if(a==='domove'){
-  const p=S.p.find(x=>x.id===id),loc=($('#nl').value||'').trim();
-  if(!p)return;
-  if(!loc){note('Wpisz nową lokalizację.',1);drawView();return}
+  const p=S.pallets.find(x=>x.id===id),loc=($('#nl').value||'').trim();
+  if(!loc){note('Wpisz nową lokalizację.',1);drawView();S.move=id;drawView();return}
   if(loc===p.loc){note('Nowa lokalizacja jest taka sama jak obecna.',1);drawView();return}
-  const w=writeBatch(db);w.update(doc(db,'pallets',id),{loc});logE(w,'move',p,p.loc,loc);w.commit().catch(fail);
-  S.move=null;note(`Przesunięto paletę ${p.order||p.js} do ${loc}.`);drawView();return}
+  const stk=/^STACKER/i.test(loc);
+  const tl=loc.toUpperCase(),st0=stOf(p);
+  if(stk&&st0==='ekstruzja'&&tl!=='STACKER-LAKIERKA'){note('Ta paleta jest po ekstruzji i może iść tylko na STACKER-LAKIERKA.',1);drawView();scrollTo(0,0);return}
+  if(stk&&st0==='po'&&tl==='STACKER-LAKIERKA'){note('Ta paleta jest już po lakierce. Użyj STACKER-EVA lub STACKER-HAWK.',1);drawView();scrollTo(0,0);return}
+  if(stk){const first=S.pallets.filter(x=>x.status==='active'&&x.order===p.order&&stOf(x)===st0).sort((a,b)=>String(a.js||'').localeCompare(String(b.js||''),'pl',{numeric:true}))[0];
+   if(first&&first.id!==p.id){note(`Po kolei: najpierw paleta ${first.js||'bez partii'} (lokalizacja ${first.loc}) ze zlecenia ${p.order||'bez numeru'}.`,1);drawView();scrollTo(0,0);return}}
+  const tk=stk&&tl==='STACKER-LAKIERKA';
+  if(stk){p.status=tk?'paint':'used';p.photo=''}
+  S.log.unshift({t:now(),who:S.who,type:tk?'take':stk?'use':'move',pid:p.id,order:p.order,js:p.js,batch:p.batch,from:p.loc,to:loc});
+  if(!stk)p.loc=loc;S.move=null;save();note(tk?`Pobrano do lakierowania: ${p.order||p.js}. Zarejestruj nową paletę w zakładce Zarejestruj.`:stk?`Paleta ${p.order||p.js} przeniesiona na ${loc} i zdjęta z listy.`:`Przesunięto paletę ${p.order||p.js} do ${loc}.`);drawView();return}
  if(a==='douse'){
-  const p=S.p.find(x=>x.id===id);if(!p)return;
-  const w=writeBatch(db);w.update(doc(db,'pallets',id),{status:'used'});logE(w,'use',p,p.loc,'');w.commit().catch(fail);
-  S.use=null;note(`Paleta ${p.order||p.js} oznaczona jako zużyta.`);drawView();return}
+  const p=S.pallets.find(x=>x.id===id);if(!p)return;
+  if(['LAKIERKA','EVA','HAWK'].includes(S.who)){const f=S.pallets.filter(x=>x.status==='active'&&x.order===p.order&&stOf(x)===stOf(p)).sort((a,b)=>String(a.js||'').localeCompare(String(b.js||''),'pl',{numeric:true}))[0];if(f&&f.id!==p.id){note(`Po kolei: najpierw paleta ${f.js||'bez partii'} (lokalizacja ${f.loc}) ze zlecenia ${p.order||'bez numeru'}.`,1);S.use=null;drawView();scrollTo(0,0);return}}
+  p.status='used';p.photo='';
+  S.log.unshift({t:now(),who:S.who,type:'use',pid:p.id,order:p.order,js:p.js,batch:p.batch,from:p.loc,to:''});
+  S.use=null;save();note(`Paleta ${p.order||p.js} oznaczona jako zużyta.`);drawView();return}
  if(a==='doadd'){
-  const o=$('#ao').value.trim(),j=$('#aj').value.trim(),l=$('#al').value.trim();
+  const o=$('#ao').value.trim(),j=$('#aj').value.trim(),l=$('#al').value.trim(),bt='';
   if(!o&&!j){note('Podaj numer zlecenia lub numer partii (JS).',1);drawView();return}
   if(!l){note('Podaj lokalizację palety.',1);drawView();return}
-  const w=writeBatch(db);addP(w,o,j,l);w.commit().catch(fail);
-  S.f={o:'',j:'',l:''};S.codes=[];note(`Dodano paletę ${o||j} w lokalizacji ${l}.`);drawView();return}
- if(a==='hd'){S.hd=id;drawHist();return}
- if(a==='hdyes'){delPallet(b.dataset.pid);return}
- if(a==='demo'){S.dm='load';drawView();return}
- if(a==='del'){S.dm='del';drawView();return}
- if(a==='demoyes'){demo();S.dm=false;note('Dodano 50 przykładowych palet w 10 zleceniach.');drawView();return}
- if(a==='delyes'){delDemo();S.dm=false;note('Usunięto dane demonstracyjne.');drawView();return}
+  addPallet(o,j,l,S.who,S.f.p,bt);S.f={o:'',j:'',l:'',p:'',b:''};S.codes=[];save();note(`Dodano paletę ${o||j||bt} w lokalizacji ${l}.`);drawView();return}
+ if(a==='import'){
+  try{const x=JSON.parse($('#dt').value);if(!Array.isArray(x.pallets)||!Array.isArray(x.log))throw 0;
+   S.pallets=x.pallets;S.log=x.log;save();note('Dane wczytane.')}catch(e){note('Nie udało się wczytać. Wklej cały tekst skopiowany z tego pola.',1)}
+  drawView();return}
+ if(a==='hd'){S.hd=+id;S.he=null;drawHist();return}
+ if(a==='he'){if(!S.adm)return;S.he=+id;S.hd=null;drawHist();return}
+ if(a==='heyes'){if(!S.adm)return;S.log.splice(+b.dataset.i,1);S.he=null;save();note('Wpis usunięty z historii.');drawView();return}
+ if(a==='hdyes'){if(!S.adm)return;const pid=b.dataset.pid,p=S.pallets.find(x=>x.id===pid);S.log=S.log.filter(l=>l.pid!==pid);S.pallets=S.pallets.filter(x=>x.id!==pid);S.log.unshift({t:now(),who:S.who,type:'del',pid:'',order:p?p.order:'',js:p?p.js:'',from:p?p.loc:'',to:''});S.hd=null;save();note('Paleta usunięta.');drawView();return}
+ if(a==='xl'){if(!S.adm)return;const rows=xlRows(),cl=v=>String(v).replace(/[\t\r\n]+/g,' ');S.xt=rows.map(r=>r.map(cl).join('\t')).join('\n');S.xc=rows.map(r=>r.map(v=>'"'+cl(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');S.xn=rows.length-1;xlDownload(S.xc);note(`Wyeksportowano ${S.xn} palet w obiegu.`);drawView();return}
+ if(a==='xdl'){if(S.adm&&S.xc)xlDownload(S.xc);return}
+ if(a==='xcl'){S.xt='';drawView();return}
+ if(a==='xcp'){const t=$('#xt');if(t){t.focus();t.select()}let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(ok){note('Skopiowano. Wklej w Excelu (Ctrl+V).');drawView()}else{note('Nie udało się skopiować automatycznie. Zaznacz tekst i skopiuj ręcznie.',1);drawView();const t2=$('#xt');if(t2){t2.focus();t2.select()}}return}
+ if(a==='po10'){const c=addPo();note(c?`Dodano ${c} palet w 10 zleceniach po lakierce.`:'Te zlecenia są już dodane.');drawView();return}
+ if(a==='ext10'){const c=addExt();note(c?`Dodano ${c} palet w 10 zleceniach z ekstruzji.`:'Te zlecenia są już dodane.');drawView();return}
+ if(a==='demo'){S.dm=true;drawView();return}
+ if(a==='demoyes'){demo();S.dm=false;note('Wczytano 50 przykładowych palet w 10 zleceniach.');drawView();return}
+ if(a==='clear'){S.clr=true;drawView();return}
+ if(a==='clearyes'){S.pallets=[];S.log=[];S.clr=false;save();note('Wszystkie dane usunięte.');drawView();return}
 });
-document.addEventListener('input',ev=>{
- const i=ev.target.id;
- if(i==='q'){S.q=ev.target.value;drawList()}
- if(i==='hq'){S.hq=ev.target.value;drawHist()}
- if(i==='nl')S.nlv=ev.target.value;
- const k={ao:'o',aj:'j',al:'l'}[i];if(k)S.f[k]=ev.target.value;
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const r=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.55))};im.onerror=()=>rej();im.src=u})}
+async function readCode(file){try{if(!('BarcodeDetector' in window))return [];const bm=await createImageBitmap(file);const r=await new BarcodeDetector().detect(bm);return [...new Set(r.map(x=>x.rawValue))]}catch(e){return []}}
+function addPo(){
+ const orders=['5000127401','5000127418','5000127425','5000127433','5000127440','5000127456','5000127469','5000127477','5000127482','5000127498'];
+ const pre=['JS30AB','JS31BC','JS32CD','JS33DE','JS34EF','JS35FG','JS36GH','JS37HJ','JS38JK','JS39KL'];
+ const pool=[];for(let n=1;n<=30;n++)pool.push(`K-${String(n).padStart(2,'0')}-0`);for(let n=1;n<=30;n++)pool.push(`K-02-${n}`);
+ let sd=23;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
+ const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}};
+ const used=new Set(S.pallets.filter(p=>p.status!=='used').map(p=>p.loc));
+ const free=pool.filter(x=>!used.has(x));shuf(free);
+ const seq=free.concat(pool);
+ const items=[];orders.forEach((o,i)=>{for(let b=1;b<=5;b++)items.push([o,`${pre[i]}${String(b).padStart(3,'0')}`,`50001260${11+i*3}`,`JS1${i}CD${String(b).padStart(3,'0')}`])});
+ shuf(items);
+ let k=0,c=0;
+ items.forEach(x=>{if(S.pallets.some(p=>p.order===x[0]&&p.js===x[1]))return;const np={id:uid(),order:x[0],js:x[1],loc:seq[k++%seq.length],status:'active',stage:'po',created:now(),photo:'',batch:'',oo:x[2],oj:x[3]};S.pallets.push(np);S.log.unshift({t:now(),who:'LAKIERKA',type:'paint',pid:np.id,order:x[0],js:x[1],oo:x[2],oj:x[3],from:'',to:np.loc});c++});
+ if(c)save();
+ return c;
+}
+function addExt(){
+ const orders=['5000125635','5000125642','5000125657','5000125663','5000125671','5000125688','5000125694','5000125702','5000125719','5000125726'];
+ const pre=['JS20CD','JS21DC','JS22EF','JS23FG','JS24GH','JS25HJ','JS26JK','JS27KL','JS28LM','JS29MN'];
+ const pool=[];for(let n=1;n<=30;n++)pool.push(`K-${String(n).padStart(2,'0')}-0`);for(let n=1;n<=30;n++)pool.push(`K-02-${n}`);
+ let sd=11;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
+ const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}};
+ const used=new Set(S.pallets.filter(p=>p.status!=='used').map(p=>p.loc));
+ const free=pool.filter(x=>!used.has(x));shuf(free);
+ const seq=free.concat(pool);
+ const items=[];orders.forEach((o,i)=>{for(let b=1;b<=5;b++)items.push([o,`${pre[i]}${String(b).padStart(3,'0')}`])});
+ shuf(items);
+ let k=0,c=0;
+ items.forEach(x=>{if(S.pallets.some(p=>p.order===x[0]&&p.js===x[1]))return;addPallet(x[0],x[1],seq[k++%seq.length],'EKSTRUZJA');c++});
+ if(c)save();
+ return c;
+}
+function demo(){
+ const locs=[];for(let n=1;n<=30;n++)locs.push(`K-${String(n).padStart(2,'0')}-0`);for(let n=1;n<=30;n++)locs.push(`K-02-${n}`);
+ let sd=7;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
+ const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}};
+ const list=[];for(let o=1;o<=10;o++)for(let b=1;b<=5;b++)list.push([`50005688${70+o}`,`JS${String(o).padStart(3,'0')}CD${String(b).padStart(3,'0')}`,o]);
+ shuf(locs);shuf(list);
+ S.pallets=[];S.log=[];
+ list.forEach((x,i)=>{const p=addPallet(x[0],x[1],locs[i],'EKSTRUZJA');p.stage=(x[2]>5)?'po':'ekstruzja';if(x[2]===5)p.status='paint'});
+ save();
+}
+let cs=null,ct='';
+async function openCam(id){
+ const inp=$('#'+id);if(!inp)return;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){inp.click();return}
+ try{
+  cs=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  ct=id;const v=$('#cv');v.srcObject=cs;$('#cam').hidden=false;try{await v.play()}catch(e){}
+ }catch(e){stopCam();inp.click()}
+}
+function stopCam(){if(cs){cs.getTracks().forEach(t=>t.stop());cs=null}const v=$('#cv');if(v)v.srcObject=null;$('#cam').hidden=true}
+function snap(){
+ const v=$('#cv');if(!v||!v.videoWidth)return;
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+ const id=ct;
+ c.toBlob(b=>{stopCam();const inp=$('#'+id);if(!b||!inp)return;const dt=new DataTransfer();dt.items.add(new File([b],'foto.jpg',{type:'image/jpeg'}));inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}))},'image/jpeg',.92);
+}
+let locT='';
+document.addEventListener('change',async ev=>{
+ if(ev.target.id!=='lc'||!ev.target.files[0])return;
+ const f=ev.target.files[0],t=locT;ev.target.value='';
+ const c=await readCode(f);
+ if(!c.length){note('Nie odczytałem kodu lokalizacji. Wpisz ją ręcznie.',1);drawView();return}
+ if(t==='nl')S.nlv=c[0];else S.f.l=c[0];
+ note(`Odczytano lokalizację: ${c[0]}.`+(c.length>1?' Na zdjęciu było kilka kodów, użyto pierwszego.':' Sprawdź, czy się zgadza.'));
+ drawView();
 });
 document.addEventListener('change',async ev=>{
- const f=ev.target.files&&ev.target.files[0];if(!f)return;
- if(ev.target.id==='lc'){
-  const t=locT;ev.target.value='';
-  const c=await readCode(f);
-  if(!c.length){note('Nie odczytałem kodu lokalizacji. Wpisz ją ręcznie.',1);drawView();return}
-  if(t==='nl')S.nlv=c[0];else S.f.l=c[0];
-  note(`Odczytano lokalizację: ${c[0]}.`+(c.length>1?' Na zdjęciu było kilka kodów, użyto pierwszego.':' Sprawdź, czy się zgadza.'));drawView();return}
- if(ev.target.id==='ph'){
-  ev.target.value='';
-  const code=await readCode(f),rest=[];let jd=0,od=0;
-  code.forEach(c=>{if(!jd&&/^JS/i.test(c)){S.f.j=c;jd=1}else if(!od&&/^\d+$/.test(c)){S.f.o=c;od=1}else rest.push(c)});
-  S.codes=rest;
-  if(code.length)note(`Odczytano kody: ${code.length}.`+(rest.length?' Wskaż poniżej, co oznacza reszta.':' Sprawdź numery przed dodaniem.'));
-  else note('Nie odczytałem żadnego kodu kreskowego ani QR. Wpisz numery ręcznie.',1);
-  drawView()}
+ if(ev.target.id!=='ph'||!ev.target.files[0])return;
+ const f=ev.target.files[0];
+ try{
+  const [url,code]=await Promise.all([shrink(f),readCode(f)]);
+  S.f.p=url;
+  const rest=[];let jd=0,od=0;code.forEach(c=>{if(!jd&&/^JS/i.test(c)){S.f.j=c;jd=1}else if(!od&&/^\d+$/.test(c)){S.f.o=c;od=1}else rest.push(c)});S.codes=rest;if(code.length){note(`Odczytano kody: ${code.length}.`+(rest.length?' Wskaż poniżej, co oznacza reszta.':' Sprawdź numery przed dodaniem.'))}
+  else note('Zdjęcie dodane. Nie odczytałem z niego żadnego kodu kreskowego ani QR, wpisz numery ręcznie.')
+ }catch(e){note('Nie udało się wczytać zdjęcia. Spróbuj ponownie.',1)}
+ drawView();
+});
+document.addEventListener('keydown',ev=>{
+ if(ev.key!=='Enter')return;
+ const t=ev.target.id,nx={ao:'aj',aj:'al',pno:'pjs',pjs:'plc',lg:'pw'}[t];
+ if(nx){ev.preventDefault();const i=$('#'+nx);if(i)i.focus()}
+ else if(t==='al'){ev.preventDefault();const b=document.querySelector('[data-act="doadd"]');if(b)b.click()}
+ else if(t==='pw'){ev.preventDefault();const b=document.querySelector('[data-act="login"]');if(b)b.click()}
+ else if(t==='plc'){ev.preventDefault();const b=document.querySelector('[data-act="dopaint"]');if(b)b.click()}
+ else if(t==='nl'){ev.preventDefault();const b=document.querySelector('[data-act="domove"]');if(b)b.click()}
+});
+document.addEventListener('input',ev=>{
+ if(ev.target.id==='q'){S.q=ev.target.value;drawList()}
+ if(ev.target.id==='hq'){S.hq=ev.target.value;drawHist()}
+ if(ev.target.id==='bq'){S.bq=ev.target.value;drawBrowse()}
+ if(ev.target.id==='nl')S.nlv=ev.target.value;
+ const k={ao:'o',aj:'j',al:'l',ab:'b'}[ev.target.id];if(k)S.f[k]=ev.target.value;
+ const pk={pno:'o',pjs:'j',plc:'l'}[ev.target.id];if(pk)S.pf[pk]=ev.target.value;
 });
 drawView();
 </script>
