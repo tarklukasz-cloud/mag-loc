@@ -20,6 +20,7 @@ h1{font-size:26px;margin:4px 0 2px;letter-spacing:.5px}
 .sub{color:var(--mute);margin:0 0 12px;font-size:14px}
 .who{display:flex;gap:6px;margin-bottom:12px}
 @media(max-width:520px){.tabs .tab{font-size:13px;padding:12px 2px}}
+.st-w{color:var(--warn)!important;font-weight:600}
 .stbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font-size:17px}
 .stbar .btn{padding:8px 12px;font-size:15px}
 .sbtn{display:flex;align-items:center;gap:16px;width:100%;padding:20px 16px;margin-bottom:12px;border:2px solid var(--acc);background:var(--card);color:var(--ink);border-radius:10px;font:700 24px system-ui;cursor:pointer;text-align:left}
@@ -65,7 +66,7 @@ textarea{min-height:110px;font:13px/1.35 ui-monospace,monospace}
 <body>
 <div class="wrap">
  <h1>MAG-LOC</h1>
- <p class="sub">Prototyp: jeden ekran dla czterech stanowisk. Dane są tylko w tej przeglądarce.</p>
+ <p class="sub" id="st">Łączenie z bazą…</p>
  <div class="who" id="who" role="group" aria-label="Kto pracuje"></div>
  <div class="tabs" role="tablist" id="tabs"></div>
  <div id="view"></div>
@@ -82,8 +83,8 @@ const stOf=p=>p.stage||'ekstruzja';
 const stageFor=()=>(S.who==='EVA'||S.who==='HAWK')?'po':'ekstruzja';
 let mem=null;
 function load(){try{const r=localStorage.getItem('magloc');if(r)return JSON.parse(r)}catch(e){}return mem}
-const S={pallets:[],log:[],who:'LAKIERKA',tab:'find',q:'',hq:'',move:null,use:null,msg:null,err:null,clr:false,f:{o:'',j:'',l:'',p:'',b:''},codes:[],big:null,warn:false,hd:null,st:false,pl:null,pf:{o:'',j:'',l:''},adm:false,lg:false,he:null,bq:'',xt:'',xc:'',xn:0};
-function save(){const d=JSON.stringify({pallets:S.pallets,log:S.log,who:S.who});mem=JSON.parse(d);try{localStorage.setItem('magloc',d);S.warn=false}catch(e){S.warn=true}}
+const S={pallets:[],log:[],who:'LAKIERKA',tab:'find',q:'',hq:'',move:null,use:null,msg:null,err:null,clr:false,f:{o:'',j:'',l:'',p:'',b:''},codes:[],big:null,warn:false,hd:null,st:false,pl:null,pf:{o:'',j:'',l:''},adm:false,lg:false,he:null,bq:'',xt:'',xc:'',xn:0,ready:false,nosync:false,pp:false,lp:false};
+function save(){const d=JSON.stringify({pallets:S.pallets,log:S.log,who:S.who});mem=JSON.parse(d);try{localStorage.setItem('magloc',d);S.warn=false}catch(e){S.warn=true}if(window.syncOut)window.syncOut()}
 function now(){return new Date().toISOString()}
 function fmt(t){return new Date(t).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
@@ -189,6 +190,7 @@ function msgHtml(){let h='';if(S.warn)h+=`<div class="msg err" role="alert">Brak
 function codesHtml(){return S.codes.length?`<div class="panel"><b>Odczytane kody</b><div class="meta">Wskaż, co oznacza każdy kod.</div>${S.codes.map((c,i)=>`<div style="margin-top:8px"><span class="big" style="font-size:18px">${esc(c)}</span><div class="row" style="margin-top:6px"><button class="btn sec" style="min-width:90px" data-act="cd" data-i="${i}" data-k="o">Zlecenie</button><button class="btn sec" style="min-width:90px" data-act="cd" data-i="${i}" data-k="j">Partia (JS)</button></div></div>`).join('')}</div>`:''}
 function drawView(){
  drawTop();
+ if(!S.ready){$('#view').innerHTML=msgHtml()+'<div class="empty">Łączenie z bazą danych…</div>'+(S.err?'<div class="row"><button class="btn sec" data-act="local">Pracuj lokalnie (bez synchronizacji)</button></div>':'');return}
  if(!S.st&&S.lg){$('#view').innerHTML=msgHtml()+`<h2 style="margin:6px 0 12px">Logowanie administratora</h2><label for="lg">Login</label><input id="lg" autocomplete="off" autocapitalize="none"><label for="pw">Hasło</label><input id="pw" type="password" autocomplete="off"><div class="row"><button class="btn" data-act="login">Zaloguj</button><button class="btn sec" data-act="lgx">Anuluj</button></div>`;const li=$('#lg');if(li)li.focus();return}
  if(!S.st){$('#view').innerHTML=msgHtml()+`<h2 style="margin:6px 0 12px">Wybierz stanowisko</h2>`+WHO.map((w,i)=>`<button class="sbtn" data-act="who" data-v="${w}"><span class="num">${i+1}</span>${w}</button>`).join('');return}
  const v=$('#view');
@@ -292,6 +294,7 @@ document.addEventListener('click',ev=>{
  if(a==='xdl'){if(S.adm&&S.xc)xlDownload(S.xc);return}
  if(a==='xcl'){S.xt='';drawView();return}
  if(a==='xcp'){const t=$('#xt');if(t){t.focus();t.select()}let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(ok){note('Skopiowano. Wklej w Excelu (Ctrl+V).');drawView()}else{note('Nie udało się skopiować automatycznie. Zaznacz tekst i skopiuj ręcznie.',1);drawView();const t2=$('#xt');if(t2){t2.focus();t2.select()}}return}
+ if(a==='local'){S.ready=true;S.nosync=true;S.err=null;if(window.stat)stat();drawView();return}
  if(a==='po10'){const c=addPo();note(c?`Dodano ${c} palet w 10 zleceniach po lakierce.`:'Te zlecenia są już dodane.');drawView();return}
  if(a==='ext10'){const c=addExt();note(c?`Dodano ${c} palet w 10 zleceniach z ekstruzji.`:'Te zlecenia są już dodane.');drawView();return}
  if(a==='demo'){S.dm=true;drawView();return}
@@ -398,6 +401,102 @@ document.addEventListener('input',ev=>{
  const pk={pno:'o',pjs:'j',plc:'l'}[ev.target.id];if(pk)S.pf[pk]=ev.target.value;
 });
 drawView();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const cfg={apiKey:"AIzaSyBmTiaQ8rfVmt941Zkeq1_kh1LKnGGkTVw",authDomain:"mag-loc.firebaseapp.com",projectId:"mag-loc",storageBucket:"mag-loc.firebasestorage.app",messagingSenderId:"377064637421",appId:"1:377064637421:web:3257baea616197dcd29de4"};
+const app=initializeApp(cfg);
+const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()}),experimentalForceLongPolling:true});
+const auth=getAuth(app);
+
+const sj=o=>JSON.stringify(o,Object.keys(o).sort());
+const clean=o=>{const c=JSON.parse(JSON.stringify(o));delete c.id;return c};
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const tms=x=>+new Date(x);
+let lastP={},lastL={},gotP=false,gotL=false,started=false;
+
+window.stat=()=>{
+ const e=document.getElementById('st');if(!e)return;
+ let t,w=false;
+ if(S.nosync){t='Praca lokalna, bez synchronizacji';w=true}
+ else if(!S.ready){t='Łączenie z bazą…'}
+ else if(!navigator.onLine){t='Brak sieci. Zmiany zostaną wysłane po powrocie zasięgu';w=true}
+ else if(S.pp||S.lp){t='Zmiany czekają na wysłanie do wspólnej bazy';w=true}
+ else t='Zsynchronizowano';
+ e.textContent=t;e.className='sub'+(w?' st-w':'');
+};
+addEventListener('online',window.stat);addEventListener('offline',window.stat);
+
+const fail=e=>{S.err='Zapis do bazy nie powiódł się ('+(e&&e.code||'błąd')+').';drawView()};
+function commit(ops){
+ for(let i=0;i<ops.length;i+=400){
+  const b=writeBatch(db);
+  ops.slice(i,i+400).forEach(o=>{const r=doc(db,o.c,o.id);if(o.del)b.delete(r);else b.set(r,clean(o.d))});
+  b.commit().catch(fail);
+ }
+}
+window.syncOut=()=>{
+ if(!S.ready||S.nosync)return;
+ S.pallets.forEach(p=>{if(!p.id)p.id=nid()});
+ S.log.forEach(l=>{if(!l.id)l.id=nid()});
+ const ops=[],cp={},cl={};
+ S.pallets.forEach(p=>{cp[p.id]=sj(p);if(lastP[p.id]!==cp[p.id])ops.push({c:'pallets',id:p.id,d:p})});
+ Object.keys(lastP).forEach(id=>{if(!(id in cp))ops.push({c:'pallets',id,del:1})});
+ S.log.forEach(l=>{cl[l.id]=sj(l);if(lastL[l.id]!==cl[l.id])ops.push({c:'log',id:l.id,d:l})});
+ Object.keys(lastL).forEach(id=>{if(!(id in cl))ops.push({c:'log',id,del:1})});
+ lastP=cp;lastL=cl;
+ if(ops.length)commit(ops);
+};
+
+function redraw(){
+ const a=document.activeElement,id=a&&a.id;
+ if(id==='q'){drawList();return}
+ if(id==='bq'){drawBrowse();return}
+ if(id==='hq'){drawHist();return}
+ if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'))return;
+ drawView();
+}
+function after(){
+ if(S.nosync||!(gotP&&gotL))return;
+ const first=!S.ready;
+ S.ready=true;window.stat();
+ if(first){drawView();return}
+ redraw();
+}
+function listen(){
+ const opt={includeMetadataChanges:true};
+ onSnapshot(collection(db,'pallets'),opt,s=>{
+  S.pp=s.metadata.hasPendingWrites;
+  if(!gotP&&s.metadata.fromCache&&s.empty&&navigator.onLine)return;
+  const ch=!gotP||s.docChanges().length>0;
+  if(ch&&!S.nosync){
+   const arr=s.docs.map(d=>({...d.data(),id:d.id}));
+   lastP={};arr.forEach(p=>{lastP[p.id]=sj(p)});
+   S.pallets=arr;
+  }
+  const first=!gotP;gotP=true;
+  if(ch||first)after();else window.stat();
+ },e=>{S.err='Błąd odczytu palet ('+e.code+'). Sprawdź reguły bazy Firestore.';drawView()});
+ onSnapshot(collection(db,'log'),opt,s=>{
+  S.lp=s.metadata.hasPendingWrites;
+  if(!gotL&&s.metadata.fromCache&&s.empty&&navigator.onLine)return;
+  const ch=!gotL||s.docChanges().length>0;
+  if(ch&&!S.nosync){
+   const arr=s.docs.map(d=>({...d.data(),id:d.id})).sort((x,y)=>tms(y.t)-tms(x.t));
+   lastL={};arr.forEach(l=>{lastL[l.id]=sj(l)});
+   S.log=arr;
+  }
+  const first=!gotL;gotL=true;
+  if(ch||first)after();else window.stat();
+ },e=>{S.err='Błąd odczytu historii ('+e.code+'). Sprawdź reguły bazy Firestore.';drawView()});
+}
+onAuthStateChanged(auth,u=>{if(u&&!started){started=true;listen()}});
+signInAnonymously(auth).catch(e=>{S.err='Nie udało się zalogować do bazy ('+e.code+'). Włącz logowanie anonimowe i dodaj domenę strony w Firebase.';drawView()});
+setTimeout(()=>{if(!S.ready&&!S.err){S.err='Brak połączenia z bazą. Sprawdź internet albo zasady sieci. Możesz pracować lokalnie bez synchronizacji.';drawView()}},10000);
+window.stat();
 </script>
 </body>
 </html>
